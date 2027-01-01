@@ -20,6 +20,10 @@ function(model,
     # match.arg()
     type <- match.arg(type)
     vce <- match.arg(vce)
+    if (vce == "bootstrap") {
+        # the model would be estimated again from 'design', not from the resampled data
+        stop("vce = 'bootstrap' is not available for models of class 'svyglm'. Use vce = 'delta' or vce = 'simulation'.")
+    }
     
     # `design` object
     if (missing(design)) {
@@ -28,7 +32,7 @@ function(model,
     } else if (!inherits(design, "survey.design")) {
         stop("'design' must be a 'survey.design' object for models of class 'svyglm'")
     } else {
-        wts <- weights(design)
+        wts <- design_weights(model, design, n = nrow(data))
     }
     
     # setup data
@@ -81,4 +85,23 @@ function(model,
               jacobian = jac,
               weighted = if (is.null(wts)) FALSE else TRUE,
               iterations = if (vce == "bootstrap") iterations else NULL)
+}
+
+# sampling weights of the observations used to estimate the model
+design_weights <- function(model, design, n) {
+    wts <- weights(design)
+    dropped <- model[["na.action"]]
+    if (length(wts) != n && length(dropped) && length(wts) - length(dropped) == n) {
+        # rows with missing values are in `design` but were not used
+        wts <- wts[-dropped]
+    }
+    if (length(wts) != n && inherits(model[["survey.design"]], "survey.design")) {
+        # `design` was subset when the model was estimated
+        wts <- weights(model[["survey.design"]])
+    }
+    if (length(wts) != n) {
+        stop("'design' has ", length(weights(design)), " observations and 'data' has ", n,
+             ". Specify the design used to estimate the model, or 'data' with the same observations as 'design'.")
+    }
+    unname(wts)
 }
