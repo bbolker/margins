@@ -17,7 +17,7 @@ function(model,
             data <- get_all_vars(model[["terms"]], data = model[["model"]])
         }
     }
-    data_list <- build_datalist(data, at = at)
+    data_list <- margins_datalist(data, at = at)
     at_specification <- attr(data_list, "at_specification")
     
     # identify classes of terms in `model`
@@ -25,7 +25,6 @@ function(model,
     
     # reduce memory profile
     model[["model"]] <- NULL
-    attr(model[["terms"]], ".Environment") <- NULL
     
     # calculate marginal effects
     out <- list()

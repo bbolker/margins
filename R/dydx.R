@@ -16,7 +16,7 @@
 #' \code{dydx} is an S3 generic with classes implemented for specific variable types. S3 method dispatch, somewhat atypically, is based upon the class of \code{data[[variable]]}.
 #' 
 #' For numeric (and integer) variables, the method calculates an instantaneous marginal effect using a simple \dQuote{central difference} numerical differentiation:
-#' \deqn{\frac{f(x + \frac{1}{2}h) - f(x - \frac{1}{2}h)}{dh}}{(f(x + 0.5h) - f(x - 0.5h))/(2h)}, where (\eqn{h = \max(|x|, 1) \sqrt{\epsilon}}{h = max(|x|, 1)sqrt(epsilon)} and the value of \eqn{\epsilon}{epsilon} is given by argument \code{eps}. This procedure is subject to change in the future.
+#' \deqn{\frac{f(x + \frac{1}{2}h) - f(x - \frac{1}{2}h)}{dh}}{(f(x + 0.5h) - f(x - 0.5h))/(2h)}, where \eqn{h = \max(|x|, 0.01 m) \sqrt{\epsilon}}{h = max(|x|, 0.01m)sqrt(epsilon)}, \eqn{m} is the median absolute value of the variable among its non-zero values, and the value of \eqn{\epsilon}{epsilon} is given by argument \code{eps}. This procedure is subject to change in the future.
 #' 
 #' For factor variables (or character variables, which are implicitly coerced to factors by modelling functions), discrete first-differences in predicted outcomes are reported instead (i.e., change in predicted outcome when factor is set to a given level minus the predicted outcome when the factor is set to its baseline level). These are sometimes called \dQuote{partial effects}. If you want to use numerical differentiation for factor variables (which you probably do not want to do), enter them into the original modelling function as numeric values rather than factors.
 #' 
@@ -89,15 +89,11 @@ function(data,
     
     d0 <- d1 <- data
     
-    # set value of `h` based on `eps` to deal with machine precision
-    setstep <- function(x) {
-        x + (max(abs(x), 1, na.rm = TRUE) * sqrt(eps)) - x
-    }
-    
     if (change == "dydx") {
         # calculate numerical derivative
-        d0[[variable]] <- d0[[variable]] - setstep(d0[[variable]])
-        d1[[variable]] <- d1[[variable]] + setstep(d1[[variable]])
+        h <- derivative_step(data[[variable]], eps = eps, scale = attr(data, "step_scale")[variable])
+        d0[[variable]] <- d0[[variable]] - h
+        d1[[variable]] <- d1[[variable]] + h
     } else if (change == "minmax") {
         # change from min(x) to max(x)
         d0[[variable]] <- min(d0[[variable]], na.rm = TRUE)

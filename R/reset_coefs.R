@@ -48,3 +48,29 @@ reset_coefs.merMod <- function(model, coefs) {
 
 #' @export
 reset_coefs.lmerMod <- reset_coefs.merMod
+
+#' @export
+reset_coefs.polr <- function(model, coefs) {
+    # thresholds are stored apart from the slopes
+    thresholds <- names(coefs) %in% names(model[["zeta"]])
+    model[["zeta"]][names(coefs)[thresholds]] <- coefs[thresholds]
+    model[["coefficients"]][names(coefs)[!thresholds]] <- coefs[!thresholds]
+    model
+}
+
+#' @export
+reset_coefs.multinom <- function(model, coefs) {
+    # predictions use the vector `wts`, which also holds entries fixed at zero.
+    # `position` has the place of each coefficient in it, in the order of `model_coefs()`
+    r <- length(model[["vcoefnames"]])
+    if (length(model[["lev"]]) == 2L) {
+        position <- 1L + seq_len(r)
+    } else {
+        outcomes <- model[["n"]][3L]
+        index <- matrix(seq_along(model[["wts"]]), nrow = outcomes, byrow = TRUE)
+        position <- as.vector(t(index[-1L, 1L + seq_len(r), drop = FALSE]))
+    }
+    names(position) <- names(model_coefs(model))
+    model[["wts"]][position[names(coefs)]] <- coefs
+    model
+}

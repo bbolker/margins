@@ -46,13 +46,16 @@ function(model,
     
     # get unit-specific effect variances (take derivative of `.build_grad_fun()` for every row separately)
     if ((vce == "delta") && (isTRUE(unit_ses))) {
+        aligned <- align_coefs_vcov(model, vcov)
+        steps <- coef_steps(aligned[["coefs"]], aligned[["vcov"]], eps)
         vmat <- do.call("rbind", lapply(seq_len(nrow(data)), function(datarow) {
             # build gradient function
-            FUN <- gradient_factory(data = data[datarow,], model = model, variables = variables, type = type, weights = weights, eps = eps, varslist = varslist, ...)
+            one <- keep_step_scale(data[datarow, , drop = FALSE], data)
+            FUN <- gradient_factory(data = one, model = model, variables = variables, type = type, weights = weights[datarow], eps = eps, varslist = varslist, ...)
             # get jacobian
-            jacobian <- jacobian(FUN, coef(model)[names(coef(model)) %in% c("(Intercept)", colnames(vcov))], weights = weights, eps = eps)
+            jacobian <- jacobian(FUN, aligned[["coefs"]], weights = weights[datarow], eps = eps, steps = steps)
             # sandwich; extract variances from diagonal
-            diag(jacobian %*% vcov %*% t(jacobian))
+            diag(delta_vcov(jacobian, aligned[["vcov"]]))
         }))
         colnames(vmat) <- paste0("SE_", names(mes))
         vmat <- as.data.frame(vmat)

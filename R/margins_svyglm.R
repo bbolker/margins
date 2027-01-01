@@ -32,7 +32,7 @@ function(model,
     }
     
     # setup data
-    data_list <- build_datalist(data, at = at)
+    data_list <- margins_datalist(data, at = at)
     if (is.null(names(data_list))) {
         names(data_list) <- NA_character_
     }
@@ -43,7 +43,6 @@ function(model,
     
     # reduce memory profile
     model[["model"]] <- NULL
-    attr(model[["terms"]], ".Environment") <- NULL
     
     # calculate marginal effects
     out <- list()
@@ -65,7 +64,7 @@ function(model,
     if (vce == "delta") {
         jac <- do.call("rbind", lapply(out, attr, "jacobian"))
         rownames(jac) <- paste0(rownames(jac), ".", rep(seq_len(length(out)), each = length(unique(rownames(jac)))))
-        vc <- jac %*% vcov %*% t(jac)
+        vc <- delta_vcov(jac, align_coefs_vcov(model, vcov)[["vcov"]])
     } else {
         jac <- NULL
         vc <- NULL
