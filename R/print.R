@@ -38,7 +38,7 @@ function(x, digits = 4, order = NULL, ...) {
         if (isTRUE(is_weighted)) {
             tmp <- x[, c(at_names, "_weights", names(x)[grepl("^dydx_", names(x))]), drop = FALSE]
             xby <- x[ , at_names, drop = FALSE]
-            splits <- split(tmp, xby)
+            splits <- split(tmp, xby, drop = TRUE)
             out <- do.call("rbind", lapply(splits, function(set) {
                 cbind(set[1L, at_names, drop = FALSE], data.frame(lapply(set[, !names(set) %in% c("_weights", at_names), drop = FALSE], stats::weighted.mean, w = set[["_weights"]], na.rm = TRUE), check.names = FALSE))
             }))

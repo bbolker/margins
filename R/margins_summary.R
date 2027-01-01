@@ -4,5 +4,5 @@
 #' @export
 margins_summary <- function(model, ..., level = 0.95, by_factor = TRUE) {
     mar <- margins(model, ...)
-    summary(mar, level = 0.95, by_factor = by_factor)
+    summary(mar, level = level, by_factor = by_factor)
 }
