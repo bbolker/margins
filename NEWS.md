@@ -20,6 +20,7 @@ Errors fixed:
 * "svyglm" models estimated with missing values or a subset of `design`. (leeper/margins#124, leeper/margins#164)
 * Data with matrix-like columns, such as "Surv" objects. (leeper/margins#149)
 * `cplot()` with a "data.table". (leeper/margins#155)
+* `margins()` is much faster with data that have many columns. It copied all of them for every coefficient, and now copies only those named in the model. (leeper/margins#124)
 
 ## margins 0.3.28
 

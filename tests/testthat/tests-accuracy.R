@@ -222,3 +222,31 @@ test_that("cplot() with a data.table", {
     out <- cplot(m, "hp", data = d, draw = FALSE)
     same(out$yvals, cplot(m, "hp", data = mtcars, draw = FALSE)$yvals)
 })
+
+test_that("columns that the model does not use", {
+    d <- mtcars
+    d$g <- factor(d$gear)
+    d$o <- d$qsec / 10
+    unused <- as.data.frame(matrix(1, nrow(d), 50L))
+    wide <- cbind(d, unused)
+    f <- am ~ wt + offset(o)
+    # not copied
+    m <- suppressWarnings(glm(f, data = wide, family = binomial, weights = carb))
+    expect_equal(sort(names(margins:::model_columns(m, wide))), c("am", "carb", "o", "wt"))
+    values <- function(m) as.data.frame(lapply(summary(m), as.vector))
+    # same results, and the output still has every column
+    for (at in list(NULL, list(wt = c(2, 3)))) {
+        small <- margins(suppressWarnings(glm(f, data = d, family = binomial, weights = carb)), at = at)
+        large <- margins(m, at = at)
+        expect_identical(values(large), values(small))
+        expect_true(all(names(wide) %in% names(large)))
+    }
+    small <- margins(lm(mpg ~ wt * g + log(hp), data = d), unit_ses = TRUE)
+    large <- margins(lm(mpg ~ wt * g + log(hp), data = wide), unit_ses = TRUE)
+    expect_identical(values(large), values(small))
+    expect_identical(large[["SE_dydx_wt"]], small[["SE_dydx_wt"]])
+    # with '.' in the formula
+    m <- lm(mpg ~ ., data = d[1:6])
+    s <- values(margins(m))
+    expect_equal(s$AME, unname(coef(m)[as.character(s$factor)]), tolerance = 1e-6)
+})

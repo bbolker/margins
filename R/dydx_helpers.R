@@ -56,3 +56,17 @@ estimated_levels <- function(model, variable) {
     found <- candidates[candidates %in% names(xlevels)]
     if (length(found)) xlevels[[found[1L]]] else NULL
 }
+
+# columns of `data` that are named in the model, or all of them if that is not clear
+model_columns <- function(model, data, varslist = NULL) {
+    vars <- tryCatch(c(all.vars(stats::formula(model)), all.vars(stats::getCall(model))),
+                     error = function(e) NULL)
+    if (is.null(vars) || "." %in% vars) {
+        return(data)
+    }
+    keep <- names(data) %in% c(vars, unlist(varslist))
+    if (all(keep) || !any(keep)) {
+        return(data)
+    }
+    as.data.frame(data)[, keep, drop = FALSE]
+}
