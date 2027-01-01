@@ -1,3 +1,26 @@
+## margins 0.3.28.9000 (development version)
+
+Results that were wrong without any warning:
+
+* Delta-method standard errors no longer depend on the units of the variables. The step used to differentiate with respect to each coefficient is now proportional to its standard error. In a logit with a regressor around 1e8 (e.g., amounts in dollars), standard errors were about nine times too small.
+* The step of the numerical derivative is now set for each observation rather than from the largest value of the variable (or 1, if larger). Effects were wrong for variables with very small values (e.g., rates around 1e-5) and for skewed variables that enter in logs.
+* Standard errors for "polr" models now include the uncertainty of the thresholds.
+* `confint()` and the confidence intervals in `summary()` are now centred on the weighted effect when `design` is specified for "svyglm" models. They were centred on the unweighted one.
+* `confint()` returns one interval per combination of `at` values, instead of averaging over them, and its `parm` argument works.
+* `margins_summary()` no longer ignores `level`. (leeper/margins#189)
+* `vce = "bootstrap"` is now an error for "svyglm" models. It estimated the same model in every replication, so standard errors were zero.
+
+Errors fixed:
+
+* Models with `poly()`, `offset()` or user-defined functions in the formula. (leeper/margins#176, leeper/margins#188)
+* Collinear terms no longer remove all standard errors. Effects that cannot be estimated still have none, and a warning names them. (leeper/margins#127)
+* Delta-method standard errors for "multinom" models. (leeper/margins#165, leeper/margins#170)
+* `unit_ses = TRUE` for "polr" models. (leeper/margins#126)
+* Factors with unused levels, and `at` with a single factor level. (leeper/margins#121, leeper/margins#125)
+* "svyglm" models estimated with missing values or a subset of `design`. (leeper/margins#124, leeper/margins#164)
+* Data with matrix-like columns, such as "Surv" objects. (leeper/margins#149)
+* `cplot()` with a "data.table". (leeper/margins#155)
+
 ## margins 0.3.28
 
 * CRAN issues only (documentation, vignette support)
