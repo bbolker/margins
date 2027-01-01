@@ -11,7 +11,7 @@ function(object, level = 0.95, by_factor = TRUE, ...) {
         out <- summarize_one(object, level = level, is_weighted = is_weighted, ...)
         out <- out[order(out[["factor"]]), , drop = FALSE]
     } else {
-        at_split <- split(object, object[at_names])
+        at_split <- split(object, object[at_names], drop = TRUE)
         out <- list()
         for (i in seq_along(at_split)) {
             out[[i]] <- summarize_one(at_split[[i]], level = level, is_weighted = is_weighted, ...)

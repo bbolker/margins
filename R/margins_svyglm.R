@@ -20,6 +20,10 @@ function(model,
     # match.arg()
     type <- match.arg(type)
     vce <- match.arg(vce)
+    if (vce == "bootstrap") {
+        # the model would be estimated again from 'design', not from the resampled data
+        stop("vce = 'bootstrap' is not available for models of class 'svyglm'. Use vce = 'delta' or vce = 'simulation'.")
+    }
     
     # `design` object
     if (missing(design)) {
@@ -28,11 +32,11 @@ function(model,
     } else if (!inherits(design, "survey.design")) {
         stop("'design' must be a 'survey.design' object for models of class 'svyglm'")
     } else {
-        wts <- weights(design)
+        wts <- design_weights(model, design, n = nrow(data))
     }
     
     # setup data
-    data_list <- build_datalist(data, at = at)
+    data_list <- margins_datalist(data, at = at)
     if (is.null(names(data_list))) {
         names(data_list) <- NA_character_
     }
@@ -43,7 +47,6 @@ function(model,
     
     # reduce memory profile
     model[["model"]] <- NULL
-    attr(model[["terms"]], ".Environment") <- NULL
     
     # calculate marginal effects
     out <- list()
@@ -65,7 +68,7 @@ function(model,
     if (vce == "delta") {
         jac <- do.call("rbind", lapply(out, attr, "jacobian"))
         rownames(jac) <- paste0(rownames(jac), ".", rep(seq_len(length(out)), each = length(unique(rownames(jac)))))
-        vc <- jac %*% vcov %*% t(jac)
+        vc <- delta_vcov(jac, align_coefs_vcov(model, vcov)[["vcov"]])
     } else {
         jac <- NULL
         vc <- NULL
@@ -82,4 +85,23 @@ function(model,
               jacobian = jac,
               weighted = if (is.null(wts)) FALSE else TRUE,
               iterations = if (vce == "bootstrap") iterations else NULL)
+}
+
+# sampling weights of the observations used to estimate the model
+design_weights <- function(model, design, n) {
+    wts <- weights(design)
+    dropped <- model[["na.action"]]
+    if (length(wts) != n && length(dropped) && length(wts) - length(dropped) == n) {
+        # rows with missing values are in `design` but were not used
+        wts <- wts[-dropped]
+    }
+    if (length(wts) != n && inherits(model[["survey.design"]], "survey.design")) {
+        # `design` was subset when the model was estimated
+        wts <- weights(model[["survey.design"]])
+    }
+    if (length(wts) != n) {
+        stop("'design' has ", length(weights(design)), " observations and 'data' has ", n,
+             ". Specify the design used to estimate the model, or 'data' with the same observations as 'design'.")
+    }
+    unname(wts)
 }

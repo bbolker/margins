@@ -46,6 +46,22 @@ function(data,
         # http://www.soderbom.net/lecture10notes.pdf
         # http://stats.stackexchange.com/questions/122066/how-to-use-delta-method-for-standard-errors-of-marginal-effects
         
+        # match coefficients and vcov by name
+        aligned <- align_coefs_vcov(model, vcov)
+        coefs <- aligned[["coefs"]]
+        vcov <- aligned[["vcov"]]
+        steps <- coef_steps(coefs, vcov, eps)
+        
+        # collinear terms: also differentiate with respect to the dropped
+        # coefficients to find out which effects are identified
+        full_rank <- make_full_rank(model)
+        if (!is.null(full_rank)) {
+            model <- full_rank[["model"]]
+            extra <- full_rank[["aliased"]]
+            coefs <- c(coefs, stats::setNames(rep(0, length(extra)), extra))
+            steps <- c(steps, aliased_steps(full_rank[["null_space"]], steps, extra))
+        }
+        
         # build gradient function
         FUN <- gradient_factory(data = data,
                                 model = model,
@@ -56,54 +72,47 @@ function(data,
                                 varslist = varslist,
                                 ...)
         # get jacobian
-        if (inherits(model, "merMod")) {
-            requireNamespace("lme4")
-            jacobian <- jacobian(FUN, lme4::fixef(model)[names(lme4::fixef(model)) %in% c("(Intercept)", colnames(vcov))], weights = weights, eps = eps)
-            # sandwich
-            vc <- as.matrix(jacobian %*% vcov %*% t(jacobian))
-        } else {
-            # check that vcov() only contains coefficients from model
-            if (nrow(vcov) != length(coef(model))) {
-                vcov <- vcov[intersect(rownames(vcov), names(coef(model))), intersect(rownames(vcov), names(coef(model)))]
+        jacobian <- jacobian(FUN, coefs, weights = weights, eps = eps, steps = steps)
+        
+        if (!is.null(full_rank)) {
+            unidentified <- not_estimable(jacobian, full_rank[["null_space"]])
+            jacobian <- jacobian[, colnames(vcov), drop = FALSE]
+            if (any(unidentified)) {
+                warning("Some terms were dropped from the model because of collinearity. ",
+                        "No standard errors for effects that cannot be estimated: ",
+                        paste(sub("^dydx_", "", rownames(jacobian)[unidentified]), collapse = ", "), call. = FALSE)
+                jacobian[unidentified, ] <- NA_real_
             }
-            
-            jacobian <- jacobian(FUN, coef(model)[names(coef(model)) %in% c("(Intercept)", colnames(vcov))], weights = weights, eps = eps)
-            
-            # sandwich
-            vc <- jacobian %*% vcov %*% t(jacobian)
         }
+        
+        # sandwich
+        vc <- delta_vcov(jacobian, vcov)
         # extract variances from diagonal
         variances <- diag(vc)
+        names(variances) <- rownames(jacobian)
         
     } else if (vce == "simulation") {
         
+        # match coefficients and vcov by name
+        aligned <- align_coefs_vcov(model, vcov)
+        vcov <- aligned[["vcov"]]
+        
         # copy model for quick use in estimation
         tmpmodel <- model
-        if (inherits(model, "merMod")) {
-            coefs <- lme4::fixef(model)
-            # Removing data from model for memory, but S4 class requires "frame"
-            # to be data.frame class --- hacky way of "removing" it
-            model@frame <- model@frame[NULL] 
-        } else {
-            coefs <- coef(model)
+        if (!inherits(model, "merMod")) {
             tmpmodel[["model"]] <- NULL # remove data from model for memory
         }
         
-        # check that vcov() only contains coefficients from model
-        if (nrow(vcov) != length(coefs)) {
-            vcov <- vcov[intersect(rownames(vcov), names(coef(model))), intersect(rownames(vcov), names(coef(model)))]
-        }
-        
         # simulate from multivariate normal
-        coefmat <- MASS::mvrnorm(iterations, coefs, vcov)
+        coefmat <- MASS::mvrnorm(iterations, aligned[["coefs"]], vcov)
+        if (!is.matrix(coefmat)) {
+            coefmat <- matrix(coefmat, ncol = length(aligned[["coefs"]]))
+        }
+        colnames(coefmat) <- names(aligned[["coefs"]])
         
         # estimate AME from from each simulated coefficient vector
         effectmat <- apply(coefmat, 1, function(coefrow) {
-            if (inherits(model, "merMod")) {
-                tmpmodel@beta <- coefrow
-            } else {
-                tmpmodel[["coefficients"]] <- coefrow
-            }
+            tmpmodel <- reset_coefs(tmpmodel, coefrow)
             if (is.null(weights)) {
                 if (is.null(type)) {
                     means <- colMeans(marginal_effects(model = tmpmodel, data = data, variables = variables, eps = eps, varslist = varslist, ...), na.rm = TRUE)

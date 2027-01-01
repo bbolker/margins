@@ -29,30 +29,36 @@ function(model,
         varslist <- find_terms_in_model(model, variables = variables)
     }
     
+    # effects are calculated many times, so do not copy columns that the model does not use
+    used <- if (vce == "bootstrap") data else model_columns(model, data, varslist)
+    
     # obtain gradient with respect to each variable in data
     if (!is.null(type)) {
-        mes <- marginal_effects(model = model, data = data, variables = variables, type = type, eps = eps, varslist = varslist, ...)
+        mes <- marginal_effects(model = model, data = used, variables = variables, type = type, eps = eps, varslist = varslist, ...)
     } else {
-        mes <- marginal_effects(model = model, data = data, variables = variables, eps = eps, varslist = varslist, ...)
+        mes <- marginal_effects(model = model, data = used, variables = variables, eps = eps, varslist = varslist, ...)
     }
     
     variables <- gsub("^dydx_", "", names(mes))
     
     # variance estimation technique
-    variances <- get_effect_variances(data = data, model = model, variables = variables,
+    variances <- get_effect_variances(data = used, model = model, variables = variables,
                                       type = type, vcov = vcov, vce = vce,
                                       iterations = iterations, weights = weights, eps = eps,
                                       varslist = varslist, ...)
     
     # get unit-specific effect variances (take derivative of `.build_grad_fun()` for every row separately)
     if ((vce == "delta") && (isTRUE(unit_ses))) {
+        aligned <- align_coefs_vcov(model, vcov)
+        steps <- coef_steps(aligned[["coefs"]], aligned[["vcov"]], eps)
         vmat <- do.call("rbind", lapply(seq_len(nrow(data)), function(datarow) {
             # build gradient function
-            FUN <- gradient_factory(data = data[datarow,], model = model, variables = variables, type = type, weights = weights, eps = eps, varslist = varslist, ...)
+            one <- keep_step_scale(used[datarow, , drop = FALSE], used)
+            FUN <- gradient_factory(data = one, model = model, variables = variables, type = type, weights = weights[datarow], eps = eps, varslist = varslist, ...)
             # get jacobian
-            jacobian <- jacobian(FUN, coef(model)[names(coef(model)) %in% c("(Intercept)", colnames(vcov))], weights = weights, eps = eps)
+            jacobian <- jacobian(FUN, aligned[["coefs"]], weights = weights[datarow], eps = eps, steps = steps)
             # sandwich; extract variances from diagonal
-            diag(jacobian %*% vcov %*% t(jacobian))
+            diag(delta_vcov(jacobian, aligned[["vcov"]]))
         }))
         colnames(vmat) <- paste0("SE_", names(mes))
         vmat <- as.data.frame(vmat)
