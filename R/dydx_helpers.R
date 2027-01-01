@@ -36,3 +36,23 @@ keep_step_scale <- function(new, old) {
     attr(new, "step_scale") <- attr(old, "step_scale")
     new
 }
+
+# stack two copies of the data; `rbindlist()` does not accept matrix-like columns (e.g., "Surv")
+stack_data <- function(d0, d1) {
+    if (any(vapply(d0, function(v) !is.null(dim(v)), logical(1)))) {
+        rbind(as.data.frame(d0), as.data.frame(d1), make.row.names = FALSE)
+    } else {
+        data.table::rbindlist(list(d0, d1))
+    }
+}
+
+# levels of a factor as seen by the model when it was estimated
+estimated_levels <- function(model, variable) {
+    if (!is.list(model)) {
+        return(NULL)
+    }
+    xlevels <- model[["xlevels"]]
+    candidates <- c(variable, paste0(c("factor(", "as.factor("), variable, ")"))
+    found <- candidates[candidates %in% names(xlevels)]
+    if (length(found)) xlevels[[found[1L]]] else NULL
+}

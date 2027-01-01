@@ -117,9 +117,9 @@ function(data,
     
     if (!is.null(type)) {
         type <- type[1L]
-        pred <- prediction(model = model, data = data.table::rbindlist(list(d0, d1)), type = type, calculate_se = FALSE, ...)[["fitted"]]
+        pred <- prediction(model = model, data = stack_data(d0, d1), type = type, calculate_se = FALSE, ...)[["fitted"]]
     } else {
-        pred <- prediction(model = model, data = data.table::rbindlist(list(d0, d1)), calculate_se = FALSE, ...)[["fitted"]]
+        pred <- prediction(model = model, data = stack_data(d0, d1), calculate_se = FALSE, ...)[["fitted"]]
     }
     
     if (change == "dydx") {
@@ -152,7 +152,12 @@ function(data,
          ...
 ) {
     
-    levs <- levels(as.factor(data[[variable]]))
+    # use the levels the model was estimated with: `data` may have unused levels,
+    # or a single value if the variable was fixed with `at`
+    levs <- estimated_levels(model, variable)
+    if (is.null(levs)) {
+        levs <- levels(as.factor(data[[variable]]))
+    }
     base <- levs[1L]
     levs <- levs[-1L]
     
@@ -224,9 +229,9 @@ function(data,
     # calculate difference for moving FALSE to TRUE
     if (!is.null(type)) {
         type <- type[1L]
-        pred <- prediction(model = model, data = data.table::rbindlist(list(d0, d1)), type = type, calculate_se = FALSE, ...)[["fitted"]]
+        pred <- prediction(model = model, data = stack_data(d0, d1), type = type, calculate_se = FALSE, ...)[["fitted"]]
     } else {
-        pred <- prediction(model = model, data = data.table::rbindlist(list(d0, d1)), calculate_se = FALSE, ...)[["fitted"]]
+        pred <- prediction(model = model, data = stack_data(d0, d1), calculate_se = FALSE, ...)[["fitted"]]
     }
     out <- structure(pred[nrow(d0) + seq_len(nrow(d0))] - pred[seq_len(nrow(d0))], class = c("marginaleffect", "numeric"))
     

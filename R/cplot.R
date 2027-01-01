@@ -193,7 +193,7 @@ function(object,
     yvar <- as.character(attributes(terms(object))[["variables"]][[2]])
     
     # handle factors and subset data
-    data <- force(data)
+    data <- as.data.frame(data)
     f <- check_factors(object, data, xvar = xvar, dx = dx)
     x_is_factor <- f[["x_is_factor"]]
     dx_is_factor <- f[["dx_is_factor"]]
